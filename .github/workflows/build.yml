@@ -15,6 +15,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Locate Gradle project
+        run: |
+          SETTINGS=$(find . -maxdepth 3 -name settings.gradle.kts -not -path './.git/*' | head -n1)
+          if [ -z "$SETTINGS" ]; then echo "::error::No settings.gradle.kts found in repo"; exit 1; fi
+          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -52,13 +58,15 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        working-directory: ${{ env.PROJECT_DIR }}
         run: gradle --no-daemon assembleRelease assembleDebug
 
       - name: Collect APKs
+        working-directory: ${{ env.PROJECT_DIR }}
         run: |
-          mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/PalMod-Android-${{ steps.ver.outputs.version }}.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/PalMod-Android-${{ steps.ver.outputs.version }}-debug.apk"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/dist/PalMod-Android-${{ steps.ver.outputs.version }}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/dist/PalMod-Android-${{ steps.ver.outputs.version }}-debug.apk"
 
       - uses: actions/upload-artifact@v4
         with:
