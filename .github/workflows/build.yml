@@ -35,6 +35,17 @@ jobs:
           echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
           echo "Building in $(dirname "$SETTINGS")"
 
+      # PalMod's sprite database only ships inside the PalMod installer, so pull it out and bundle it.
+      - name: Bundle sprite database (img2020.dat) from the PalMod installer
+        run: |
+          sudo apt-get install -y -qq p7zip-full > /dev/null
+          curl -fL --retry 3 -o "$RUNNER_TEMP/PalMod.exe" "https://github.com/hexie911/3s-roms/releases/download/roms/PalMod-1.81.exe"
+          7z e -y -o"$RUNNER_TEMP/palmod_x" "$RUNNER_TEMP/PalMod.exe" img2020.dat
+          test -s "$RUNNER_TEMP/palmod_x/img2020.dat"
+          mkdir -p "$PROJECT_DIR/app/src/main/assets"
+          cp "$RUNNER_TEMP/palmod_x/img2020.dat" "$PROJECT_DIR/app/src/main/assets/img2020.dat"
+          ls -la "$PROJECT_DIR/app/src/main/assets/img2020.dat"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -73,14 +84,13 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         working-directory: ${{ env.PROJECT_DIR }}
-        run: gradle --no-daemon assembleRelease assembleDebug
+        run: gradle --no-daemon assembleRelease
 
       - name: Collect APKs
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
           mkdir -p "$GITHUB_WORKSPACE/dist"
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/dist/PalMod-Android-${{ steps.ver.outputs.version }}.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/dist/PalMod-Android-${{ steps.ver.outputs.version }}-debug.apk"
 
       - uses: actions/upload-artifact@v4
         with:
